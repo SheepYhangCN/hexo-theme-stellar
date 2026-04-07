@@ -29,6 +29,11 @@ function layoutDiv() {
     el += `${__("meta.created") + __("symbol.colon")}`
     el += `<time datetime="${date_xml(notebookArticle.created)}">${date(notebookArticle.created, config.date_format)}</time>`
     el += `</span>`
+  } else if (!postViewModel && page.layout === 'page') {
+    // 独立页面只显示更新日期，不显示创建日期（保持 v1 定制行为）
+    el += `<span class="text created">${__("meta.updated") + __("symbol.colon")}`
+    el += `<time datetime="${date_xml(page.updated)}">${date(page.updated, config.date_format)}</time>`
+    el += `</span>`
   } else {
     var authorId = postViewModel
       ? postViewModel.render.listing.authorId
