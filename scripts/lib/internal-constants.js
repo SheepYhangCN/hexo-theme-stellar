@@ -110,6 +110,7 @@ module.exports = deepFreeze({
       sites: { js: "/js/services/sites.js" },
       friends: { js: "/js/services/friends.js" },
       friends_and_posts: { js: "/js/services/friends_and_posts.js" },
+      timetable: { js: "/js/services/timetable.js" },
       timeline: { js: "/js/services/timeline.js" },
       weibo: { js: "/js/services/weibo.js" },
       memos: { js: "/js/services/memos.js" },
