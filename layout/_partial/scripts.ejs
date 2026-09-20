@@ -31,3 +31,6 @@ cookieconsent.run();
 </script>
 
 <script data-stellar-script="core" defer src="<%- url_for('/js/navigation-init.js') %>?v=<%- stellar_info('version') %>"></script>
+
+<!-- 定制：点击特效（fork 保留，v2 无 layout/_plugins 自动加载，改为显式引入） -->
+<%- partial('_plugins/ba_click_fx') %>
