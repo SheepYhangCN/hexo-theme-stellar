@@ -1,10 +1,117 @@
 <script type="module">
 import { BAClickFX } from 'https://cdn.jsdmirror.com/npm/ba-click-fx@latest/dist/ba-click-fx.js';
 
-const fx = new BAClickFX(
-{
+// 移动端默认的 dom 输入会被浏览器原生滚动手势打断（滚动开始即 pointercancel），
+// 拖尾随之中止。这里改用 manual 输入，自己用 passive 监听采集坐标：
+// 不阻止默认滚动，滚动过程中也能继续给库喂点。
+const fx = new BAClickFX({
   outputCompositing: 'browser-overlay',
   hostCompositing: 'screen',
   hostCompositingSurface: 'dom-backdrop',
+  inputSource: 'manual',
 });
+
+const canvas = fx.canvas;
+const rect = { left: 0, top: 0 };
+
+function refreshRect() {
+  if (canvas && typeof canvas.getBoundingClientRect === 'function') {
+    const r = canvas.getBoundingClientRect();
+    rect.left = r.left;
+    rect.top = r.top;
+  }
+}
+
+refreshRect();
+window.addEventListener('resize', refreshRect, { passive: true });
+window.addEventListener('orientationchange', refreshRect, { passive: true });
+
+function toLocal(clientX, clientY) {
+  return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+// —— 触摸：只跟首个触点，全程 passive，不拦截滚动 ——
+const touchPointers = new Map();
+let nextTouchPointerId = 100;
+
+window.addEventListener('touchstart', (e) => {
+  if (touchPointers.size > 0) return;
+  const touch = e.changedTouches[0];
+  if (!touch || touch.touchType === 'stylus') return;
+  const pointerId = ++nextTouchPointerId;
+  touchPointers.set(touch.identifier, pointerId);
+  fx.pointerDown({ ...toLocal(touch.clientX, touch.clientY), pointerId, pointerType: 'touch' });
+}, { capture: true, passive: true });
+
+window.addEventListener('touchmove', (e) => {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const touch = e.changedTouches[i];
+    const pointerId = touchPointers.get(touch.identifier);
+    if (pointerId === undefined) continue;
+    fx.pointerMove({ ...toLocal(touch.clientX, touch.clientY), pointerId, pointerType: 'touch' });
+  }
+}, { capture: true, passive: true });
+
+function endTouch(e) {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const touch = e.changedTouches[i];
+    const pointerId = touchPointers.get(touch.identifier);
+    if (pointerId === undefined) continue;
+    if (e.type === 'touchcancel') fx.pointerCancel(pointerId);
+    else fx.pointerUp(pointerId);
+    touchPointers.delete(touch.identifier);
+  }
+}
+
+window.addEventListener('touchend', endTouch, { capture: true, passive: true });
+window.addEventListener('touchcancel', endTouch, { capture: true, passive: true });
+
+// 结束事件可能丢失（来电、系统手势接管、bfcache 恢复），残留会让触摸桥永久失效。
+function cancelTouches() {
+  touchPointers.forEach((pointerId) => { fx.pointerCancel(pointerId); });
+  touchPointers.clear();
+}
+
+// —— 鼠标 / 触控笔：跳过 touch，避免和上面的触摸桥重复 ——
+let activePointerId = null;
+
+function pointerTypeOf(e) {
+  return e.pointerType === 'pen' ? 'pen' : 'mouse';
+}
+
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' || activePointerId !== null) return;
+  if (e.button > 0) return;
+  activePointerId = e.pointerId;
+  fx.pointerDown({ ...toLocal(e.clientX, e.clientY), pointerId: e.pointerId, pointerType: pointerTypeOf(e) });
+}, { capture: true });
+
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  fx.pointerMove({ ...toLocal(e.clientX, e.clientY), pointerId: e.pointerId, pointerType: pointerTypeOf(e) });
+}, { capture: true, passive: true });
+
+function endPointer(e) {
+  if (e.pointerType === 'touch' || e.pointerId !== activePointerId) return;
+  if (e.type === 'pointercancel') fx.pointerCancel(e.pointerId);
+  else fx.pointerUp(e.pointerId);
+  activePointerId = null;
+}
+
+window.addEventListener('pointerup', endPointer, { capture: true });
+window.addEventListener('pointercancel', endPointer, { capture: true });
+function cancelActivePointer() {
+  if (activePointerId === null) return;
+  fx.pointerCancel(activePointerId);
+  activePointerId = null;
+}
+
+window.addEventListener('blur', () => {
+  cancelTouches();
+  cancelActivePointer();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') cancelTouches();
+});
+window.addEventListener('pagehide', cancelTouches);
 </script>
