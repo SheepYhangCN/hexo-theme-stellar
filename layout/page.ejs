@@ -112,7 +112,9 @@ function layoutDiv() {
   el += `<article class="${articleClass()}">`
   if (page.content && String(page.content).trim().length > 0) el += page.content
   el += `</article>`
+  el += `<div class="article-footer${scrollreveal(' ')}">`
   el += partial('_partial/main/article/revision_history')
+  el += `</div>`
   el += partial('_partial/comments/layout', {comments: comments_model(page)})
   return el
 }
