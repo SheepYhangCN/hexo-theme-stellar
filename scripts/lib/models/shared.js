@@ -1,6 +1,6 @@
 "use strict";
 
-const { gravatar, stripHTML, truncate } = require("hexo-util");
+const { gravatar, stripHTML, truncate, unescapeHTML } = require("hexo-util");
 const { CONTENT_MODEL_FIELDS, ContentConfigError, isPlainObject } = require("../content-config");
 const { ConfigSchemaError, isPlainObject: isPlainConfigObject, valueType: configValueType } = require("../config-schema");
 const { normalize_path: normalizePath } = require("../path_utils");
@@ -12,6 +12,11 @@ const { resolveServiceProvider } = require("../service-provider");
 const { filterShareServices } = require("../share-services");
 const { resolveCommentsModel } = require("../comments");
 const { requireContentConfig } = require("../content-defaults");
+
+// 摘要是渲染后的 HTML（含 &lt; 等实体），取纯文本后再反转义，避免模板二次转义。
+function plainText(value) {
+  return unescapeHTML(stripHTML(String(value == null ? "" : value)));
+}
 
 function cloneValue(value) {
   if (Array.isArray(value)) return value.map(cloneValue);
@@ -323,9 +328,9 @@ function buildPostListingRender(input, collection, item) {
   const tagLinks = normalizeLinks(input.page.tagLinks);
   const description = typeof input.frontMatter.description === "string" ? input.frontMatter.description : "";
   const excerpt = item.excerpt
-    ? stripHTML(item.excerpt)
+    ? plainText(item.excerpt)
     : description || (collection.listing.excerptLength > 0
-      ? truncate(stripHTML(item.content), { length: collection.listing.excerptLength })
+      ? truncate(plainText(item.content), { length: collection.listing.excerptLength })
       : "");
   const lastCategory = categories.length > 0 ? categories[categories.length - 1].name : "";
   return {
@@ -563,4 +568,4 @@ function normalizeCollectionIdentity(config) {
   };
 }
 
-module.exports = { cloneValue, deepFreeze, pick, mergeConfig, toContentNavigation, collectionIndexHref, collectionBrand, assertCollectionBrandConfig, articleIndentEnabled, finalizedRegions, renderRegionLayout, assertNormalizedConfig, layoutConfigRequirement, normalizeDate, normalizeLanguage, normalizeTerms, normalizeCollectionPath, normalizeStringList, normalizeInject, normalizeCategoryLinks, normalizeLinks, normalizePostLink, normalizeRelatedItems, categoryStyle, resolveLicense, buildContributor, buildPostArticleRender, buildPostListingRender, absoluteSiteAsset, canonicalUrl, buildPostRenderModel, buildCommentsRender, buildContentItemModel, normalizeCollectionIdentity };
+module.exports = { cloneValue, deepFreeze, pick, mergeConfig, toContentNavigation, collectionIndexHref, collectionBrand, assertCollectionBrandConfig, articleIndentEnabled, finalizedRegions, renderRegionLayout, assertNormalizedConfig, layoutConfigRequirement, normalizeDate, normalizeLanguage, normalizeTerms, normalizeCollectionPath, normalizeStringList, normalizeInject, normalizeCategoryLinks, normalizeLinks, normalizePostLink, normalizeRelatedItems, categoryStyle, resolveLicense, buildContributor, buildPostArticleRender, buildPostListingRender, plainText, absoluteSiteAsset, canonicalUrl, buildPostRenderModel, buildCommentsRender, buildContentItemModel, normalizeCollectionIdentity };

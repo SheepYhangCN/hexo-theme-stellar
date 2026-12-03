@@ -1,4 +1,4 @@
-document.currentScript.stellarMount = function (root, context) {
+document.currentScript.stellarMount = async function (root, context) {
   for (const el of root.getElementsByClassName('ds-timetable')) {
       try {
         const response = await fetch(el.dataset.timetableSrc, { signal: context.signal })

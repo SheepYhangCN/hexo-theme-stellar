@@ -5,7 +5,7 @@ const { CONTENT_MODEL_FIELDS, ContentConfigError, isPlainObject } = require("../
 const { profilePath, requireLayoutProfiles, toRenderNavigation, toRenderRegions } = require("../layout-config");
 const { normalizeThemeComments } = require("../comments");
 const { articlePresentationDefaults, collectionFooterDefaults, requireContentConfig } = require("../content-defaults");
-const { cloneValue, deepFreeze, pick, mergeConfig, toContentNavigation, collectionBrand, assertCollectionBrandConfig, assertNormalizedConfig, layoutConfigRequirement, normalizeTerms, normalizeCollectionPath, buildPostRenderModel, buildContentItemModel, normalizeCollectionIdentity } = require("./shared");
+const { cloneValue, deepFreeze, pick, mergeConfig, toContentNavigation, collectionBrand, assertCollectionBrandConfig, assertNormalizedConfig, layoutConfigRequirement, normalizeTerms, normalizeCollectionPath, plainText, buildPostRenderModel, buildContentItemModel, normalizeCollectionIdentity } = require("./shared");
 
 function notebookBaseDir(collectionId, collectionConfig, stellarConfig) {
   if (typeof collectionConfig.route?.path === "string" && collectionConfig.route.path.length > 0) {
@@ -149,9 +149,9 @@ function buildNotebookRenderModel(input, collection, item) {
     ? input.frontMatter.description
     : "";
   const excerpt = item.excerpt
-    ? stripHTML(item.excerpt)
+    ? plainText(item.excerpt)
     : explicitDescription || (collection.listing.excerptLength > 0
-      ? truncate(stripHTML(item.content), { length: collection.listing.excerptLength })
+      ? truncate(plainText(item.content), { length: collection.listing.excerptLength })
       : "");
   const collectionTitle = collection.identity.headline || collection.identity.name || collection.id;
   const openGraph = core.seo.openGraph == null ? null : {
