@@ -4,11 +4,13 @@ import { BAClickFX } from 'https://cdn.jsdmirror.com/npm/ba-click-fx@latest/dist
 // 移动端默认的 dom 输入会被浏览器原生滚动手势打断（滚动开始即 pointercancel），
 // 拖尾随之中止。这里改用 manual 输入，自己用 passive 监听采集坐标：
 // 不阻止默认滚动，滚动过程中也能继续给库喂点。
+// trailAlways：鼠标只移动（不按键）也显示拖尾，按下时库会把悬停指针升级为按压。
 const fx = new BAClickFX({
   outputCompositing: 'browser-overlay',
   hostCompositing: 'screen',
   hostCompositingSurface: 'dom-backdrop',
   inputSource: 'manual',
+  trailAlways: true,
 });
 
 const canvas = fx.canvas;
@@ -74,6 +76,7 @@ function cancelTouches() {
 
 // —— 鼠标 / 触控笔：跳过 touch，避免和上面的触摸桥重复 ——
 let activePointerId = null;
+let hoverPointerId = null;
 
 function pointerTypeOf(e) {
   return e.pointerType === 'pen' ? 'pen' : 'mouse';
@@ -83,35 +86,57 @@ window.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || activePointerId !== null) return;
   if (e.button > 0) return;
   activePointerId = e.pointerId;
+  hoverPointerId = null;
   fx.pointerDown({ ...toLocal(e.clientX, e.clientY), pointerId: e.pointerId, pointerType: pointerTypeOf(e) });
 }, { capture: true });
 
 window.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch') return;
-  fx.pointerMove({ ...toLocal(e.clientX, e.clientY), pointerId: e.pointerId, pointerType: pointerTypeOf(e) });
+  if (activePointerId === null && hoverPointerId !== null && hoverPointerId !== e.pointerId) {
+    // 笔和鼠标切换时，先释放旧悬停指针，否则库会一直拒绝新指针。
+    cancelHover();
+  }
+  const accepted = fx.pointerMove({ ...toLocal(e.clientX, e.clientY), pointerId: e.pointerId, pointerType: pointerTypeOf(e) });
+  if (accepted && activePointerId === null) hoverPointerId = e.pointerId;
 }, { capture: true, passive: true });
 
+function cancelHover() {
+  if (hoverPointerId === null) return;
+  fx.pointerCancel(hoverPointerId);
+  hoverPointerId = null;
+}
+
 function endPointer(e) {
-  if (e.pointerType === 'touch' || e.pointerId !== activePointerId) return;
+  if (e.pointerType === 'touch') return;
+  if (e.type === 'pointercancel' && e.pointerId === hoverPointerId) {
+    cancelHover();
+    return;
+  }
+  if (e.pointerId !== activePointerId) return;
   if (e.type === 'pointercancel') fx.pointerCancel(e.pointerId);
   else fx.pointerUp(e.pointerId);
   activePointerId = null;
+  hoverPointerId = null;
 }
 
 window.addEventListener('pointerup', endPointer, { capture: true });
 window.addEventListener('pointercancel', endPointer, { capture: true });
 function cancelActivePointer() {
-  if (activePointerId === null) return;
-  fx.pointerCancel(activePointerId);
-  activePointerId = null;
+  if (activePointerId !== null) {
+    fx.pointerCancel(activePointerId);
+    activePointerId = null;
+  }
+  cancelHover();
 }
 
-window.addEventListener('blur', () => {
+function cancelAllPointers() {
   cancelTouches();
   cancelActivePointer();
-});
+}
+
+window.addEventListener('blur', cancelAllPointers);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') cancelTouches();
+  if (document.visibilityState === 'hidden') cancelAllPointers();
 });
-window.addEventListener('pagehide', cancelTouches);
+window.addEventListener('pagehide', cancelAllPointers);
 </script>
